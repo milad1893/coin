@@ -10,7 +10,7 @@ def create_connection():
     return conn, conn.cursor()
 
 def setup_database():
-    """Create tables if they do not exist."""
+    """Create tables if they do not exist and modify the In_progress table."""
     conn, cursor = create_connection()
 
     cursor.execute('''
@@ -33,11 +33,15 @@ def setup_database():
     )
     ''')
 
+    # Create the In_progress table if it does not exist
     cursor.execute('''
     CREATE TABLE IF NOT EXISTS In_progress (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        seller_name TEXT NOT NULL,
+        buyer_name TEXT NOT NULL,
         sell_req_id INTEGER NOT NULL,
         buy_req_id INTEGER NOT NULL,
+        telephone TEXT NOT NULL DEFAULT '############',
         status TEXT DEFAULT 'hold',
         create_time TEXT NOT NULL,
         update_time TEXT NOT NULL,
@@ -124,12 +128,13 @@ def match_and_record_transactions():
             if matching_buyers:
                 now = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
                 for buyer in matching_buyers:
+                    buyer_id, buyer_name, buyer_status, buyer_amount, buyer_date = buyer
                     cursor.execute('''
-                        INSERT INTO In_progress (sell_req_id, buy_req_id, create_time, update_time)
-                        VALUES (?, ?, ?, ?)
-                    ''', (seller_id, buyer[0], now, now))
+                        INSERT INTO In_progress (sell_req_id, buy_req_id, seller_name, buyer_name, telephone, create_time, update_time)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (seller_id, buyer_id, seller_name, buyer_name, '############', now, now))
 
-                    matched_buyers.add(buyer[0])
+                    matched_buyers.add(buyer_id)
                 matched_sellers.add(seller_id)
 
         # Process buyers to find combinations of sellers that match their amount
@@ -147,12 +152,13 @@ def match_and_record_transactions():
             if matching_sellers:
                 now = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
                 for seller in matching_sellers:
+                    seller_id, seller_name, seller_status, seller_amount, seller_date = seller
                     cursor.execute('''
-                        INSERT INTO In_progress (sell_req_id, buy_req_id, create_time, update_time)
-                        VALUES (?, ?, ?, ?)
-                    ''', (seller[0], buyer_id, now, now))
+                        INSERT INTO In_progress (sell_req_id, buy_req_id, seller_name, buyer_name, telephone, create_time, update_time)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (seller_id, buyer_id, seller_name, buyer_name, '############', now, now))
 
-                    matched_sellers.add(seller[0])
+                    matched_sellers.add(seller_id)
                 matched_buyers.add(buyer_id)
 
         # Remove matched requests from Request table and also record them in Request_copy
